@@ -1,7 +1,7 @@
 ---
 spec_id: 001-create-and-list-tasks-in-memory
 title: Create and list tasks in memory
-status: approved
+status: building
 priority: P1
 shape: service-python
 ---
@@ -56,3 +56,4 @@ As a taskboard user, I want to list all tasks, so that I can see what I have rec
 - 2026-12-09 priority P1 proposed: P1: normal bug or feature
 - 2026-12-09 amended: access question answered (no authentication), recorded as A8; no criteria changed
 - 2026-12-09 approved
+- 2026-12-09 building
