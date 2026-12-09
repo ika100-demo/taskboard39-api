@@ -17,6 +17,7 @@ tasks:
     covers: [AC-002.1, AC-002.2, AC-002.3, AC-002.4, AC-002.6, AC-002.7]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t3
     title: Wire the store into the app (create_app, lifespan, 503 handler, DB-aware /ready)
     files: [src/taskboard39_api/main.py, src/taskboard39_api/tasks/store.py, src/taskboard39_api/tasks/router.py, src/taskboard39_api/tasks/__init__.py, tests/test_health.py, tests/test_task_store.py, docs/env-vars.md]

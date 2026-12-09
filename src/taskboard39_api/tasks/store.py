@@ -1,9 +1,23 @@
 """Thread-safe in-memory task store."""
 
+import builtins
 import threading
 import uuid
+from typing import Protocol
 
 from taskboard39_api.tasks.models import Task, TaskCreate
+
+
+class StoreUnavailableError(Exception):
+    """The task storage cannot be reached."""
+
+
+class TaskRepository(Protocol):
+    def add(self, data: TaskCreate) -> Task: ...
+
+    def list(self) -> builtins.list[Task]: ...
+
+    def ping(self) -> bool: ...
 
 
 class TaskStore:
@@ -20,6 +34,9 @@ class TaskStore:
     def list(self) -> list[Task]:
         with self._lock:
             return self._tasks.copy()
+
+    def ping(self) -> bool:
+        return True
 
     def clear(self) -> None:
         with self._lock:
