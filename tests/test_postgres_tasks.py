@@ -91,8 +91,13 @@ def test_equal_content_gets_distinct_ids(clean_db: str) -> None:  # AC-002.4
 
 
 def test_list_is_in_creation_order_even_in_a_burst(clean_db: str) -> None:  # AC-002.4
+    import psycopg
+
     with TestClient(_make_app(clean_db)) as c:
         created = [c.post("/tasks", json={"title": f"Task {i}"}).json() for i in range(30)]
+        # make created_at run opposite to creation order: only the sequence gives the order
+        with psycopg.connect(clean_db, autocommit=True) as conn:
+            conn.execute("UPDATE tasks SET created_at = now() - seq * interval '1 second'")
         listed = c.get("/tasks")
     assert listed.status_code == 200
     assert listed.json() == created
@@ -158,33 +163,71 @@ def test_ready_body_when_unreachable(clean_db: str) -> None:  # AC-002.6
     assert response.json() == {"status": "not ready"}
 
 
-def test_database_back_again_recovers_without_restart(pg_url: str) -> None:  # AC-002.7
-    del pg_url
-    import psycopg
-
+def _postgres_container(port: int | None = None) -> Any:
     try:
         from testcontainers.community.postgres import PostgresContainer
     except ImportError:  # older testcontainers
         from testcontainers.postgres import PostgresContainer  # type: ignore[no-redef]
 
-    port = _free_port()
-    url = f"postgresql://u:p@127.0.0.1:{port}/db"
-    with TestClient(_make_app(url)) as c:
-        assert c.get("/tasks").status_code == 503
-        assert c.get("/ready").status_code == 503
+    container = PostgresContainer("postgres:16-alpine", username="u", password="p", dbname="db")
+    if port is not None:
+        container.with_bind_ports(5432, port)
+    return container
 
-        container = PostgresContainer(
-            "postgres:16-alpine", username="u", password="p", dbname="db"
-        ).with_bind_ports(5432, port)
-        with container:
-            deadline = time.monotonic() + 10
-            while time.monotonic() < deadline and c.get("/ready").status_code != 200:
-                time.sleep(0.5)
+
+def test_database_stopped_under_running_app_answers_503(clean_db: str) -> None:  # AC-002.6
+    del clean_db
+    with _postgres_container() as container:
+        url = container.get_connection_url(driver=None)
+        with TestClient(_make_app(url)) as c:
+            assert c.post("/tasks", json={"title": "Before"}).status_code == 201
             assert c.get("/ready").status_code == 200
-            assert c.get("/tasks").status_code == 200
-            created = c.post("/tasks", json={"title": "Back again"})
-            assert created.status_code == 201
-            with psycopg.connect(url) as conn:
-                row = conn.execute("SELECT to_regclass('tasks')").fetchone()
-            assert row is not None
-            assert row[0] is not None
+            container.stop()
+            for send in (lambda: c.get("/tasks"), lambda: c.post("/tasks", json={"title": "x"})):
+                started = time.monotonic()
+                response = send()
+                assert time.monotonic() - started < 5
+                assert response.status_code == 503
+                assert response.json() == {"detail": "Database unavailable"}
+            assert c.get("/ready").status_code == 503
+            assert c.get("/health").status_code == 200
+
+
+def test_database_back_again_recovers_without_restart(pg_url: str) -> None:  # AC-002.7
+    del pg_url
+    import psycopg
+
+    # the free port can be taken between probing and binding: retry with a new port
+    last_error: Exception | None = None
+    for _ in range(3):
+        port = _free_port()
+        url = f"postgresql://u:p@127.0.0.1:{port}/db"
+        with TestClient(_make_app(url)) as c:
+            assert c.get("/tasks").status_code == 503
+            assert c.get("/ready").status_code == 503
+            container = _postgres_container(port)
+            try:
+                container.start()
+            except Exception as error:  # bind failure: port taken
+                last_error = error
+                continue
+            try:
+                # requests also make the pool try again; poll up to 10 s
+                deadline = time.monotonic() + 10
+                while time.monotonic() < deadline:
+                    c.get("/tasks")
+                    if c.get("/ready").status_code == 200:
+                        break
+                    time.sleep(0.5)
+                assert c.get("/ready").status_code == 200
+                assert c.get("/tasks").status_code == 200
+                created = c.post("/tasks", json={"title": "Back again"})
+                assert created.status_code == 201
+                with psycopg.connect(url) as conn:
+                    row = conn.execute("SELECT to_regclass('tasks')").fetchone()
+                assert row is not None
+                assert row[0] is not None
+                return
+            finally:
+                container.stop()
+    raise AssertionError(f"could not start a database on a free port: {last_error}")
