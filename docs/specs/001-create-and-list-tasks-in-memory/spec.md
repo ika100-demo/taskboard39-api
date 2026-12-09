@@ -24,7 +24,7 @@ As a taskboard user, I want to list all tasks, so that I can see what I have rec
 - **AC-001.2** Given a running service, when a client sends `POST /tasks` with `{"title": "Call Bob"}` and no `due_date`, then the response is `201` and the returned task has `"due_date": null`.
 - **AC-001.3** Given a request to `POST /tasks` whose `title` is missing, not a string, empty or only whitespace, or longer than 200 characters, when it is sent, then the response is `422` with an error body naming the field `title`, and no task is created (the list from `GET /tasks` is unchanged).
 - **AC-001.4** Given a request to `POST /tasks` whose `due_date` is present but not a calendar date in the form `YYYY-MM-DD` (for example `"15.01.2027"`, `"2027-02-30"` or `42`), when it is sent, then the response is `422` with an error body naming the field `due_date`, and no task is created.
-- **AC-001.5** Given a service in which no task has been created since it started, when a client sends `GET /tasks`, then the response is `200` with an empty JSON array `[]`.
+- ~~**AC-001.5**~~ superseded by AC-002.3 on 2026-12-09: Given a service in which no task has been created since it started, when a client sends `GET /tasks`, then the response is `200` with an empty JSON array `[]`.
 - **AC-001.6** Given tasks created one after another, when a client sends `GET /tasks`, then the response is `200` with a JSON array containing every created task exactly once, each with `id`, `title` and `due_date` equal to what its create response returned, in the order of creation (oldest first). (smoke)
 - **AC-001.7** Given two tasks created with the same title and due date, when they are listed, then they appear as two tasks with different `id` values.
 
@@ -58,3 +58,4 @@ As a taskboard user, I want to list all tasks, so that I can see what I have rec
 - 2026-12-09 approved
 - 2026-12-09 building
 - 2026-12-09 done
+- 2026-12-09 AC-001.5 superseded by AC-002.3
