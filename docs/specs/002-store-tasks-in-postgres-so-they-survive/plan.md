@@ -10,6 +10,7 @@ tasks:
     covers: []
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: Add PostgresTaskStore with idempotent schema, timeouts and error mapping
     files: [src/taskboard39_api/tasks/pg_store.py, src/taskboard39_api/tasks/store.py, tests/test_pg_store_internals.py]
