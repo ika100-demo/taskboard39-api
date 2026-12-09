@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import contextlib
 import socket
 import time
 from typing import Any
 
 import pytest
+from docker.errors import NotFound
 from fastapi.testclient import TestClient
 
 
@@ -177,7 +179,8 @@ def _postgres_container(port: int | None = None) -> Any:
 
 def test_database_stopped_under_running_app_answers_503(clean_db: str) -> None:  # AC-002.6
     del clean_db
-    with _postgres_container() as container:
+    # the test stops the container itself: its removal on exit may find it gone
+    with contextlib.suppress(NotFound), _postgres_container() as container:
         url = container.get_connection_url(driver=None)
         with TestClient(_make_app(url)) as c:
             assert c.post("/tasks", json={"title": "Before"}).status_code == 201
