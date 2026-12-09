@@ -208,6 +208,8 @@ def test_database_back_again_recovers_without_restart(pg_url: str) -> None:  # A
         with TestClient(_make_app(url)) as c:
             assert c.get("/tasks").status_code == 503
             assert c.get("/ready").status_code == 503
+            # AC-002.6: a POST while the database is down creates no task
+            assert c.post("/tasks", json={"title": "Lost"}).status_code == 503
             container = _postgres_container(port)
             try:
                 container.start()
@@ -226,6 +228,10 @@ def test_database_back_again_recovers_without_restart(pg_url: str) -> None:  # A
                 assert c.get("/tasks").status_code == 200
                 created = c.post("/tasks", json={"title": "Back again"})
                 assert created.status_code == 201
+                # AC-002.6: only "Back again" exists, the POST during the outage left no task
+                listed = c.get("/tasks")
+                assert listed.status_code == 200
+                assert [t["title"] for t in listed.json()] == ["Back again"]
                 with psycopg.connect(url) as conn:
                     row = conn.execute("SELECT to_regclass('tasks')").fetchone()
                 assert row is not None
