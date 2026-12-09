@@ -4,8 +4,10 @@ from datetime import date
 from typing import Any
 
 import pytest
+from fastapi import Request
 from pydantic import ValidationError
 
+from taskboard39_api.main import create_app
 from taskboard39_api.tasks import TaskCreate, TaskStore, get_task_store
 
 
@@ -38,8 +40,14 @@ def test_clear() -> None:
     assert store.list() == []
 
 
-def test_get_task_store_is_singleton() -> None:
-    assert get_task_store() is get_task_store()
+def test_get_task_store_returns_app_state_store() -> None:
+    app = create_app({})
+    request = Request({"type": "http", "app": app})
+    assert get_task_store(request) is app.state.task_store
+
+
+def test_in_memory_store_ping() -> None:
+    assert TaskStore().ping() is True
 
 
 def test_title_trimmed() -> None:
